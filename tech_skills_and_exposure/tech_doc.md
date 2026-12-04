@@ -183,13 +183,13 @@ flowchart TB
 |---|---|---|
 | Filter | `MDCFilter` | Copies configured request headers into the logging context, with optional masking |
 | Interceptor | `HeaderInterceptor`, `HeaderValidationUtil` | Validates required headers and their formats using `header.properties` |
-| Argument resolver | `KycHeaderArgumentResolver` | Builds a `KycHeaders` object for the controller |
-| Controller | `KnowYourCustomerBusinessController` | Exposes GET and POST on `/know-your-customer` |
-| Validation | `validation.*`, `JsonCacheUtil`, `TinValidationUtil` | Checks request fields against reference JSON and per-country tax ID rules |
-| Service | `KnowYourCustomerBusinessService` | Orchestrates downstream calls and applies business rules |
-| Mapping | `RequestBuilder`, `ResidencyDetailsUtil`, `PersonalDetailsUtil`, `TaxResidencyUtil` | Converts between the API model and OCIS models |
-| Downstream clients | `PartyDetailsApiClient`, `EmploymentDetailsApiClient`, `ResidencyDetailsApiClient`, `ContactNotesDetailsApiClient` | One client per downstream resource |
-| HTTP | `WebClientConfig`, `WebClientUtil`, `DownStreamErrorHandlerUtil` | Shared HTTP client, timeout, optional proxy, error mapping |
+| Argument resolver | `HeaderArgumentResolver` | Builds a `Headers` object for the controller |
+| Controller | `BusinessController` | Exposes GET and POST on `/customer` |
+| Validation | `validation.*` | Checks request fields against reference JSON |
+| Service | `BusinessService` | Orchestrates downstream calls and applies business rules |
+| Mapping | `RequestBuilder`, | Converts between the API model and downstream models |
+| Downstream clients | `DownstreamApiClient` | One client per downstream resource |
+| HTTP | `WebClientConfig`, `WebClientUtil` | Shared HTTP client, timeout, error mapping |
 | Errors | `GlobalExceptionHandler` | Maps exceptions to the standard error response |
 
 
