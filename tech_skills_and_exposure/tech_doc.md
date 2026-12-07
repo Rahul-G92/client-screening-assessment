@@ -51,14 +51,20 @@ Supporting audit, document, entitlement and indicator integrations were involved
 
 ## 4. Existing Challenges
 
-The following challenges reflect common modernization concerns suggested by the architecture and migration scope. They are not presented as measured defects of the previous system.
+The following challenges reflect the concerns suggested by the architecture and migration scope. They are not presented as measured defects of the previous system.
 
-- **Complex integrations:** A single customer journey could involve several applications, APIs and legacy backend systems.
 - **Limited clarity around existing behavior:** Understanding the full journey required tracing UI actions, service calls, business rules and downstream dependencies.
+- **Complex integrations:** A single customer journey could involve several applications, APIs and legacy backend systems. For example, *One of the major challenges was maintaining API response times within the defined SLA. A single update request involved multiple downstream service calls, and any slow dependency could affect the overall response time.* To address this, we optimized the request flow through the following improvements:
+  - **Synchronous critical path:** read current state, risk scoring, then the write. These run in sequence because each depends on the previous result.
+  - **Asynchronous side effects:** audit, notifications, customer notes and indicator clean-up are published as a post-process activity and run on a bounded thread pool, so the client gets its response as soon as the write completes.
+  - **Fail-fast timeouts:** the HTTP client has 2s connect and response timeouts, so a slow dependency can't hold a request thread.
+  - **Selective retry:** exponential backoff for transport failures only; business errors are not retried.
+  - **Optimistic concurrency:** the `Last-Modified` value from the read is passed to the write, avoiding locks.
+  - **Fault isolation:** side-effect failures are caught and logged without affecting the response.
+  - **Traceability:** correlation ID and trace context are propagated to the worker threads.
 - **Tightly connected changes:** Updates in one area could require coordination with other components and teams.
 - **Release coordination:** Deployments and infrastructure changes needed careful planning because multiple systems participated in the same business process.
 - **Production troubleshooting:** Failures could happen at different layers, making it important to trace requests from the colleague application to backend services.
-- **Security and audit requirements:** The platform had to preserve authentication, authorization and traceability during modernization.
 
 
 ## 5. Architecture Approach
@@ -193,66 +199,33 @@ flowchart TB
 | Errors | `GlobalExceptionHandler` | Maps exceptions to the standard error response |
 
 
-## 6. Delivery Flow
+## 6. Key Engineering Decisions
 
-The work followed a practical, iterative delivery process:
-
-**Step 1: Understand the existing system**  
-Review the current application, trace end-to-end business journeys, inspect existing APIs and identify dependencies and business rules.
-
-**Step 2: Prepare technical documentation**  
-Document current behavior, service interactions, integration points, request flows and areas that need clarification.
-
-**Step 3: Plan the migration**  
-Break the work into manageable stories and sprints. Discuss dependencies, technical risks, priorities and acceptance criteria with the relevant teams.
-
-**Step 4: Review the architecture**  
-Agree on service boundaries, API responsibilities, authentication flow, downstream integration approach, and expected failure behavior.
-
-**Step 5: Design and implement services**  
-Develop Java-based microservices and APIs for the selected business journeys, while keeping the existing banking integrations working as required.
-
-**Step 6: Integrate and validate**  
-Test service-to-service interactions, authorization, business outcomes, audit-related flows and failure scenarios. Coordinate environment and infrastructure readiness with other teams.
-
-**Step 7: Release and monitor**  
-Support releases, monitor production behavior, investigate incidents, perform root cause analysis (RCA) and make stability improvements based on findings.
-
-
-## 7. Key Engineering Decisions
-
-| Area | Engineering direction | Why it mattered |
+| Decision | Reason | How implemented |
 |---|---|---|
-| Service boundaries | Organize APIs and services around business capabilities | Clear ownership and easier maintenance |
-| API layering | Separate experience APIs from business services | Keeps UI-specific orchestration apart from core business logic |
-| Legacy integration | Use gateway/integration layers to access existing systems | Limits direct coupling to backend implementations |
-| Authentication | Validate identity, context, and permissions before sensitive operations | Protects customer information and business actions |
-| Audit | Treat audit as an explicit part of important customer changes | Supports traceability and compliance needs |
-| Supporting services | Keep indicator and document-related responsibilities identifiable | Makes dependencies easier to understand and manage |
-| Delivery | Release in smaller, testable increments | Reduces the risk of broad changes |
-| Operations | Monitor production and use RCA findings to improve services | Helps maintain application stability |
-
-These are architectural principles reflected in the diagram and migration work. Exact framework versions, database choices, messaging technology and cloud deployment details are intentionally omitted because they are not established by the provided material.
+| API layering | Keeps UI-specific orchestration apart from core business logic | Separate experience APIs from business services |
+| Keep only outcome-deciding calls on the request thread | Response time should not grow with audit, notes and notification calls | Work submitted to a fixed `ExecutorService` pool |
+| Non-blocking HTTP client with fail-fast timeouts and selective retry | A slow dependency must not hold threads, and business errors should not be retried | Spring `WebClient` on Reactor Netty, 2s connect and response timeouts, Reactor `Retry.backoff` for transport errors only |
+| End-to-end traceability across threads | Async and parallel work must stay linked to the original request | Micrometer context propagation (`ContextSnapshotFactory`), Reactor automatic context propagation, MDC correlation ID |
+| Config-driven header validation and one error contract | Consistent request checks and error responses on every endpoint | Spring `HandlerInterceptor` with property-driven required and regex rules, `@RestControllerAdvice` returning a uniform `ErrorResponse`, Jakarta Bean Validation on bodies |
+| Enforced quality gates | Catch regressions before deployment | JaCoCo 80% instruction-coverage check, SonarQube, JUnit 5 with Mockito and MockWebServer, Cucumber BDD module |
 
 
-## 8. Design Decisions
+## 7. Design Decisions
 
 The design emphasized simplicity, separation of responsibilities and safe integration with existing banking systems.
 
-**Journey-focused APIs:** Each user journey has an API layer that understands the request from the colleague application and coordinates the required work.
-
-**Business-focused services:** Core business rules belong in business services rather than being spread across screens or gateway configuration.
-
-**Controlled downstream access:** Services communicate with existing banking applications through managed integration routes, helping isolate differences in backend protocols and interfaces.
-
-**Security throughout the flow:** The platform checks colleague identity and request context. Sensitive operations should also enforce the required business permissions.
-
-**Failure-aware design:** Because a journey can touch multiple systems, timeouts, partial failures, duplicate requests, and audit failures need defined handling. The architecture diagram does not specify all recovery mechanisms, so these remain design areas to validate rather than completed implementation claims.
-
-**Operational visibility:** Requests should be traceable across the UI, APIs, services, and backend integrations so that production issues can be investigated efficiently.
+| Pattern | Reason | Decision | How implemented |
+|---|---|---|---|
+| **Gateway** (with a Facade over the HTTP client) | Each downstream system has its own URLs, headers, credentials and error formats; business logic should not know about them | One gateway class per downstream system, all sharing a single HTTP helper | Spring `@Component` gateways (`CustomerGateway`, `IndicatorGateway`, `AuditGateway` and others); `WebClientUtil` wraps Spring `WebClient` on Reactor Netty with common retry, timeout and error decoding |
+| **Interceptor / Chain of Responsibility** | Header validation, correlation ID and downstream logging apply to every request and should not be repeated in controllers | Handle cross-cutting concerns in a chain before and around the business code | Servlet `Filter` (`MDCFilter`) for the correlation ID in MDC, Spring MVC `HandlerInterceptor` for property-driven header validation, `WebClient` `ExchangeFilterFunction` for request and response logging |
+| **Proxy (Aspect-Oriented Programming)** | We needed execution time per layer to find latency hotspots, without adding timing code to every method | Measure timing as a cross-cutting concern outside the business code | `TimingAspect` using Spring AOP (`spring-boot-starter-aop`) with AspectJ `@Aspect` and `@Around` pointcuts on the controller, service and HTTP client packages. It wraps `ProceedingJoinPoint.proceed()` and logs elapsed milliseconds through Flogger |
+| **API Composition (Aggregator)** | The data sits in several systems and the caller should not have to call and join them itself | One endpoint collects and merges the results | Service layer calls core banking and customer master in parallel with `ExecutorService` and `Future` and returns one merged response |
+| **Orchestration** | An address change is a multi-step flow with strict ordering: read, risk check, write, follow-ups | This service is the single coordinator of the flow | Spring `@Service` classes sequence the gateway calls; a failed risk decision stops the flow with 403 before any write |
+| **Saga (orchestration-based)** | The flow writes to more than one system with no distributed transaction, so a mid-flow failure could leave data inconsistent | The orchestrator runs a compensating action for each completed step when a later step fails | Service layer keeps the previous address from the initial read and re-applies it through the same gateway if a later write fails; each step and compensation is audited |
 
 
-## 9. Business Impact
+## 8. Business Impact
 
 The modernization was intended to provide several practical benefits:
 
@@ -265,7 +238,7 @@ The modernization was intended to provide several practical benefits:
 **Important:** These are qualitative outcomes and expected benefits. No verified metrics, such as performance improvement percentages, deployment frequency, incident reduction, or cost savings, were supplied.
 
 
-## 10. My Role & Contribution
+## 9. My Role & Contribution
 
 I worked as a **key contributor to the end-to-end modernization of the bank's internal colleague platform**, covering both development and delivery activities.
 
@@ -276,6 +249,17 @@ My responsibilities included:
 - **Sprint planning:** Helped break the modernization work into manageable tasks, identify dependencies and plan implementation across sprints.
 - **Technical discussions and architecture reviews:** Participated in design discussions, reviewed service boundaries, raised integration concerns and helped align the solution with project requirements.
 - **Microservice design and development:** Contributed to designing and implementing Java-based APIs and microservices for the migrated journeys.
+---
+  | Area | What I did | Tech stack |
+  |---|---|---|
+  | **API design** | Designed and built the REST endpoints for address get and update | Java 17, Spring Boot 3.5, Spring Web MVC, OpenAPI 3 with springdoc |
+  | **REST integrations** | Built a gateway per downstream system and a shared HTTP helper with typed error decoding, timeouts and retry with backoff | Spring `WebClient`, Reactor Netty, Project Reactor `Retry` |
+  | **Performance** | Ran the two systems of record in parallel and moved audit, notes and notifications off the request thread | `ExecutorService`, `Future` |
+  | **Data mapping** | Wrote the mappers between API, downstream REST and SOAP models | Lombok, Jackson |
+  | **Validation and error handling** | Added body validation, a custom validator, config-driven header validation and one error response format | Jakarta Bean Validation, Spring `HandlerInterceptor`, `@RestControllerAdvice` |
+  | **Testing and quality** | Wrote unit and integration tests with stubbed downstreams, BDD scenarios and load tests; kept the build above the coverage gate | JUnit 5, Mockito, MockWebServer, Cucumber, JaCoCo (80%), SonarQube |
+  | **Configuration and deployment** | Set up per-environment config and secrets, container images and deployment values and ran the pipelines | Spring profiles, Vault, Docker, Helm, Kubernetes on GCP, Istio, Harness |
+---
 - **Cross-team coordination:** Worked with infrastructure, platform and dependent application teams to resolve environment, access, connectivity and integration requirements.
 - **Release support:** Supported deployment and release activities, including coordination and verification across services.
 - **Production troubleshooting:** After releases, investigated issues, performed RCA and contributed fixes and improvements to application stability.
