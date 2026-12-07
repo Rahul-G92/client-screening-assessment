@@ -59,7 +59,6 @@ The following challenges reflect the concerns suggested by the architecture and 
   - **Asynchronous side effects:** audit, notifications, customer notes and indicator clean-up are published as a post-process activity and run on a bounded thread pool, so the client gets its response as soon as the write completes.
   - **Fail-fast timeouts:** the HTTP client has 2s connect and response timeouts, so a slow dependency can't hold a request thread.
   - **Selective retry:** exponential backoff for transport failures only; business errors are not retried.
-  - **Optimistic concurrency:** the `Last-Modified` value from the read is passed to the write, avoiding locks.
   - **Fault isolation:** side-effect failures are caught and logged without affecting the response.
   - **Traceability:** correlation ID and trace context are propagated to the worker threads.
 - **Tightly connected changes:** Updates in one area could require coordination with other components and teams.
