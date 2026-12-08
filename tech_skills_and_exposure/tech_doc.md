@@ -224,20 +224,7 @@ The design emphasized simplicity, separation of responsibilities and safe integr
 | **Saga (orchestration-based)** | The flow writes to more than one system with no distributed transaction, so a mid-flow failure could leave data inconsistent | The orchestrator runs a compensating action for each completed step when a later step fails | Service layer keeps the previous address from the initial read and re-applies it through the same gateway if a later write fails; each step and compensation is audited |
 
 
-## 8. Business Impact
-
-The modernization was intended to provide several practical benefits:
-
-- **Better maintainability:** Smaller, clearly defined services are easier to understand and update.
-- **Safer change delivery:** Teams can plan and validate changes around individual business journeys.
-- **More reliable operations:** Better dependency handling, monitoring, and incident investigation support application stability.
-- **Improved traceability:** Security and audit integrations help the bank track important customer changes.
-- **A foundation for future development:** A modular architecture makes it easier to extend existing journeys or introduce new capabilities.
-
-**Important:** These are qualitative outcomes and expected benefits. No verified metrics, such as performance improvement percentages, deployment frequency, incident reduction, or cost savings, were supplied.
-
-
-## 9. My Role & Contribution
+## 8. My Role & Contribution
 
 I worked as a **key contributor to the end-to-end modernization of the bank's internal colleague platform**, covering both development and delivery activities.
 
