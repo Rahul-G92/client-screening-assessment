@@ -241,13 +241,8 @@ The modernization was intended to provide several practical benefits:
 
 I worked as a **key contributor to the end-to-end modernization of the bank's internal colleague platform**, covering both development and delivery activities.
 
-My responsibilities included:
+My responsibilities includes **Microservice design and development**. Contributed to designing and implementing Java-based APIs and microservices for the migrated journeys.
 
-- **Reverse engineering:** Studied the existing application and traced business workflows, APIs and backend integrations to understand how the system worked.
-- **Technical documentation:** Prepared and reviewed workflow documentation, service interaction details and technical design inputs for the migration.
-- **Sprint planning:** Helped break the modernization work into manageable tasks, identify dependencies and plan implementation across sprints.
-- **Technical discussions and architecture reviews:** Participated in design discussions, reviewed service boundaries, raised integration concerns and helped align the solution with project requirements.
-- **Microservice design and development:** Contributed to designing and implementing Java-based APIs and microservices for the migrated journeys.
 ---
   | Area | What I did | Tech stack |
   |---|---|---|
@@ -259,6 +254,5 @@ My responsibilities included:
   | **Testing and quality** | Wrote unit and integration tests with stubbed downstreams, BDD scenarios and load tests; kept the build above the coverage gate | JUnit 5, Mockito, MockWebServer, Cucumber, JaCoCo (80%), SonarQube |
   | **Configuration and deployment** | Set up per-environment config and secrets, container images and deployment values and ran the pipelines | Spring profiles, Vault, Docker, Helm, Kubernetes on GCP, Istio, Harness |
 ---
-- **Cross-team coordination:** Worked with infrastructure, platform and dependent application teams to resolve environment, access, connectivity and integration requirements.
-- **Release support:** Supported deployment and release activities, including coordination and verification across services.
-- **Production troubleshooting:** After releases, investigated issues, performed RCA and contributed fixes and improvements to application stability.
+
+Apart from microservice design and development, I was also involved in reverse engineering the existing application to understand its workflows. I helped in preparing and reviewing the technical documentation and in planning the work across sprints. I also took part in design reviews and coordinated with the infrastructure, platform and dependent teams. After go-live, I supported releases and handled production troubleshooting, including RCA and fixes that made the system more stable.
