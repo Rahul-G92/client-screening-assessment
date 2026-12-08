@@ -243,7 +243,6 @@ I worked as a **key contributor to the end-to-end modernization of the bank's in
 
 My responsibilities includes **Microservice design and development**. Contributed to designing and implementing Java-based APIs and microservices for the migrated journeys.
 
----
   | Area | What I did | Tech stack |
   |---|---|---|
   | **API design** | Designed and built the REST endpoints for address get and update | Java 17, Spring Boot 3.5, Spring Web MVC, OpenAPI 3 with springdoc |
@@ -253,6 +252,5 @@ My responsibilities includes **Microservice design and development**. Contribute
   | **Validation and error handling** | Added body validation, a custom validator, config-driven header validation and one error response format | Jakarta Bean Validation, Spring `HandlerInterceptor`, `@RestControllerAdvice` |
   | **Testing and quality** | Wrote unit and integration tests with stubbed downstreams, BDD scenarios and load tests; kept the build above the coverage gate | JUnit 5, Mockito, MockWebServer, Cucumber, JaCoCo (80%), SonarQube |
   | **Configuration and deployment** | Set up per-environment config and secrets, container images and deployment values and ran the pipelines | Spring profiles, Vault, Docker, Helm, Kubernetes on GCP, Istio, Harness |
----
 
 Apart from microservice design and development, I was also involved in reverse engineering the existing application to understand its workflows. I helped in preparing and reviewing the technical documentation and in planning the work across sprints. I also took part in design reviews and coordinated with the infrastructure, platform and dependent teams. After go-live, I supported releases and handled production troubleshooting, including RCA and fixes that made the system more stable.
