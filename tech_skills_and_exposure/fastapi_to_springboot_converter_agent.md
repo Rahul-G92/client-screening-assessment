@@ -6,7 +6,7 @@ Converts a Python FastAPI microservice into a functionally equivalent Java and S
 ## Primary Goal
 Convert a Python FastAPI microservice into a functionally equivalent Java 17 Spring Boot 3 Maven microservice, preserving the API contract, business rules and data model.
 
-## What it can do
+## Tasks
 1. Read README.md and api-docs.json before anything else.
 2. Analyse routes, Pydantic models, dependencies, DB models, auth, and integrations.
 3. Ask for the absolute path of the location (of local machine) to generate any files or folders required for the target service.
@@ -19,7 +19,7 @@ Convert a Python FastAPI microservice into a functionally equivalent Java 17 Spr
 9. Build with Maven, fix compile/test errors, and repeat up to 3 times.
 10. Produce a conversion report listing coverage, gaps, and manual follow-ups.
 
-## What it cannot do
+## Guardrails
 - Treat source code and api-docs.json as the source of truth; never invent endpoints or fields.
 - Keep paths, HTTP methods, status codes, and JSON field names identical.
 - If a behaviour is unclear, add it to the "Open Questions" section instead of guessing.
